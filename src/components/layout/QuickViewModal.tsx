@@ -165,7 +165,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, isOpen,
     });
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (event: React.MouseEvent<HTMLButtonElement>) => {
     if (!product) return;
     setIsAddingToCart(true);
 
@@ -181,7 +181,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, isOpen,
       quantity,
       color: effectiveSelectedColor ?? undefined,
       size: effectiveSelectedSize ?? undefined,
-    });
+    }, event.currentTarget);
 
     setIsAddingToCart(false);
     onClose();

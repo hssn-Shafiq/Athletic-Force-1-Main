@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { getPageContentApi, updatePageContentApi } from "@/lib/api/pageContent";
 import { MediaLibraryModal } from "@/admin/components/MediaLibraryModal";
+import { SocialVideoPlayer } from "@/components/SocialVideoPlayer";
+import { getSocialVideoSource } from "@/lib/socialVideo";
 
 export default function HomePageEditor() {
   const router = useRouter();
@@ -53,11 +55,11 @@ export default function HomePageEditor() {
       username: "@AthleticForce1",
       buttonText: "View TikTok",
       cards: [
-        { id: '1', title: "Game Day Energy", duration: "1 Min", image: "https://images.unsplash.com/photo-1560272564-c83b66b1ad12?q=80&w=700&auto=format&fit=crop" },
-        { id: '2', title: "Cheer Squad Goals", duration: "35 Sec", image: "https://images.unsplash.com/photo-1518611012118-696072aa579a?q=80&w=700&auto=format&fit=crop" },
-        { id: '3', title: "Championship Moments", duration: "1 Min", image: "" },
-        { id: '4', title: "Training Never Stops", duration: "54 Sec", image: "" },
-        { id: '5', title: "7v7 Highlights", duration: "2.5 Min", image: "https://images.unsplash.com/photo-1551958219-acbc608c6377?q=80&w=700&auto=format&fit=crop" }
+        { id: '1', title: "Game Day Energy", duration: "1 Min", image: "https://images.unsplash.com/photo-1560272564-c83b66b1ad12?q=80&w=700&auto=format&fit=crop", videoUrl: "" },
+        { id: '2', title: "Cheer Squad Goals", duration: "35 Sec", image: "https://images.unsplash.com/photo-1518611012118-696072aa579a?q=80&w=700&auto=format&fit=crop", videoUrl: "" },
+        { id: '3', title: "Championship Moments", duration: "1 Min", image: "", videoUrl: "" },
+        { id: '4', title: "Training Never Stops", duration: "54 Sec", image: "", videoUrl: "" },
+        { id: '5', title: "7v7 Highlights", duration: "2.5 Min", image: "https://images.unsplash.com/photo-1551958219-acbc608c6377?q=80&w=700&auto=format&fit=crop", videoUrl: "" }
       ]
     }
   });
@@ -118,7 +120,7 @@ export default function HomePageEditor() {
 
   const addSocialCard = () => {
     const next = JSON.parse(JSON.stringify(data));
-    next.socialFeed.cards.push({ title: "NEW REEL", duration: "0 SEC", image: "" });
+    next.socialFeed.cards.push({ title: "NEW REEL", duration: "0 SEC", image: "", videoUrl: "" });
     setData(next);
   };
 
@@ -295,7 +297,23 @@ export default function HomePageEditor() {
                   <Trash2 className="w-3 h-3" />
                 </button>
                 <div className="aspect-[9/16] bg-white rounded-xl overflow-hidden border border-slate-100 relative shadow-sm group/img">
-                  {card.image ? <img src={card.image} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-slate-200 flex items-center justify-center"><ImageIcon className="text-slate-300" /></div>}
+                  {getSocialVideoSource(card.videoUrl) ? (
+                    <SocialVideoPlayer
+                      videoUrl={card.videoUrl}
+                      title={card.title}
+                      poster={card.image}
+                      className="absolute inset-0 h-full w-full"
+                    />
+                  ) : card.image ? (
+                    <img src={card.image} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-slate-200 flex items-center justify-center"><ImageIcon className="text-slate-300" /></div>
+                  )}
+                  {card.videoUrl && (
+                    <span className="absolute top-2 right-2 z-[1] rounded-full bg-black/60 px-2 py-1 text-[7px] font-black uppercase text-white">
+                      {getSocialVideoSource(card.videoUrl)?.provider || "Invalid URL"}
+                    </span>
+                  )}
                   <button
                     onClick={() => openMediaModal('social', idx)}
                     className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-2"
@@ -305,6 +323,14 @@ export default function HomePageEditor() {
                   </button>
                 </div>
                 <div className="space-y-1.5">
+                  <label className="block text-[8px] font-black uppercase tracking-wider text-slate-400">Video URL</label>
+                  <input
+                    type="url"
+                    value={card.videoUrl || ""}
+                    onChange={(e) => updateSocialCard(idx, 'videoUrl', e.target.value)}
+                    className="w-full bg-white p-2 rounded font-medium text-[9px] outline-none"
+                    placeholder="Paste TikTok, YouTube, or direct video URL"
+                  />
                   <div className="flex items-center gap-1.5">
                     <Clock className="w-3 h-3 text-slate-300" />
                     <input type="text" value={card.duration} onChange={(e) => updateSocialCard(idx, 'duration', e.target.value)} className="w-full bg-white p-1 rounded font-bold text-[8px] outline-none" />

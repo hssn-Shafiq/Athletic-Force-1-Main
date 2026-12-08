@@ -19,26 +19,44 @@ import { apiClient } from '@/lib/api/client';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { toast } from 'react-toastify';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProductCard } from '@/components/layout/ProductCard';
+import { Product } from '@/types';
 
 type TabType = 'dashboard' | 'orders' | 'profile' | 'addresses' | 'wishlist' | 'settings';
+type AccountOrder = {
+  id: string;
+  createdAt: string;
+  status: string;
+  total: number;
+  type?: 'direct' | 'request';
+  source?: string;
+  items: Array<{
+    name: string;
+    imageUrl?: string;
+  }>;
+};
 
 // --- Sub Views (Moved before main component for better scope management) ---
 
-const DashboardView = () => {
-  const { user } = useAuth();
+const DashboardView = ({ onViewAllOrders }: { onViewAllOrders: () => void }) => {
   const [metrics, setMetrics] = useState({ pending: 0, spent: 0, points: 0 });
+  const [recentOrders, setRecentOrders] = useState<AccountOrder[]>([]);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
 
   useEffect(() => {
     const fetchInsights = async () => {
       try {
-        const { data } = await apiClient.get('/api/orders/my-orders');
+        const { data } = await apiClient.get<{ ok: boolean; orders: AccountOrder[] }>('/api/orders/my-orders');
         if (data.ok) {
-          const pending = data.orders.filter((o: any) => ['pending', 'paid', 'processing', 'dev_bypass'].includes(o.status)).length;
-          const spent = data.orders.reduce((sum: number, o: any) => sum + (o.status !== 'cancelled' ? o.total : 0), 0);
+          const pending = data.orders.filter((o) => ['pending', 'paid', 'processing', 'dev_bypass'].includes(o.status)).length;
+          const spent = data.orders.reduce((sum, o) => sum + (o.status !== 'cancelled' ? o.total : 0), 0);
           setMetrics({ pending, spent, points: Math.floor(spent * 0.1) });
+          setRecentOrders(data.orders.slice(0, 5));
         }
       } catch (err) {
         console.error("Tactical analysis failed.", err);
+      } finally {
+        setIsLoadingOrders(false);
       }
     };
     fetchInsights();
@@ -73,27 +91,57 @@ const DashboardView = () => {
 
       <section className="space-y-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-black italic uppercase tracking-tighter text-slate-900">Recent Activity</h2>
-          <button className="text-xs font-bold uppercase tracking-widest text-[#FF7348] hover:underline">View All</button>
+          <h2 className="text-2xl font-black italic uppercase tracking-tighter text-slate-900">Recent Orders</h2>
+          {recentOrders.length > 0 && (
+            <button onClick={onViewAllOrders} className="text-xs font-bold uppercase tracking-widest text-[#FF7348] hover:underline">View All</button>
+          )}
         </div>
         <div className="bg-white rounded-[40px] overflow-hidden border border-slate-100 shadow-sm">
           <div className="divide-y divide-slate-50">
-            {[1, 2].map(i => (
-              <div key={i} className="p-6 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-6">
-                  <div className="w-16 h-16 bg-slate-100 rounded-2xl overflow-hidden">
-                    <img src="https://af1.groomyorlife.com/wp-content/uploads/2026/01/Background.png" className="w-full h-full object-cover" alt="Product" />
-                  </div>
-                  <div>
-                    <h5 className="font-black italic uppercase tracking-tighter text-slate-900">Custom 7v7 Uniform Pro-Fit</h5>
-                    <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Order #AF-{1024 + i} • Shipped</p>
-                  </div>
-                </div>
-                <button className="p-3 hover:bg-white rounded-xl shadow-sm transition-all">
-                  <ArrowRight className="w-5 h-5" />
-                </button>
+            {isLoadingOrders ? (
+              <div className="p-8 flex items-center justify-center text-slate-400">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span className="ml-3 text-xs font-bold uppercase tracking-widest">Loading recent orders</span>
               </div>
-            ))}
+            ) : recentOrders.length > 0 ? (
+              recentOrders.map((order) => {
+                const firstItem = order.items[0];
+                const orderStatus = order.status.replace(/_/g, ' ');
+                return (
+                  <div key={order.id} className="p-4 sm:p-6 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors">
+                    <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+                      <div className="w-14 h-14 sm:w-16 sm:h-16 bg-slate-100 rounded-2xl overflow-hidden shrink-0">
+                        <img src={firstItem?.imageUrl || '/placeholder.png'} className="w-full h-full object-cover" alt={firstItem?.name || 'Order item'} />
+                      </div>
+                      <div className="min-w-0">
+                        <h5 className="font-black italic uppercase tracking-tighter text-slate-900 truncate">
+                          {firstItem?.name || (order.source === '3d-customizer' ? '3D Custom Design' : 'Order')}
+                          {order.items.length > 1 && <span className="text-slate-400 normal-case not-italic"> +{order.items.length - 1} more</span>}
+                        </h5>
+                        <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mt-1">
+                          Order #{order.id.slice(-6).toUpperCase()} · {new Date(order.createdAt).toLocaleDateString()}
+                        </p>
+                        <span className="inline-flex mt-2 px-2 py-1 rounded-full bg-slate-100 text-slate-600 text-[9px] font-black uppercase tracking-wider">
+                          {orderStatus}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={onViewAllOrders}
+                      aria-label={`View order ${order.id.slice(-6).toUpperCase()}`}
+                      className="p-3 hover:bg-white rounded-xl shadow-sm transition-all shrink-0"
+                    >
+                      <ArrowRight className="w-5 h-5" />
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="p-8 text-center">
+                <Package className="w-8 h-8 text-slate-300 mx-auto mb-3" />
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">No orders yet</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -632,8 +680,20 @@ const AddressesView = () => (
 );
 
 const WishlistView = () => {
-  const { items, toggleItem, isLoading } = useWishlist();
+  const { items, isLoading } = useWishlist();
   const router = useRouter();
+  const wishlistProducts: Product[] = items.map((item) => ({
+    id: item.productId,
+    slug: item.slug,
+    title: item.name,
+    category: 'Product',
+    price: item.price,
+    originalPrice: item.price,
+    discount: '',
+    rating: 0,
+    image: item.imageUrl || 'https://af1.groomyorlife.com/wp-content/uploads/2026/01/Background.png',
+    orderType: item.orderType || (item.price <= 0 ? 'request' : 'direct'),
+  }));
 
   if (isLoading) {
     return (
@@ -653,44 +713,13 @@ const WishlistView = () => {
       </div>
 
       {items.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-          {items.map((item) => (
-            <div key={item.productId} className="bg-white rounded-[40px] border border-slate-100 p-6 shadow-sm hover:shadow-xl transition-all group relative">
-              <button
-                onClick={() => toggleItem({
-                  productId: item.productId,
-                  name: item.name,
-                  imageUrl: item.imageUrl,
-                  price: item.price
-                })}
-                className="absolute top-6 right-6 z-10 p-3 bg-red-50 rounded-2xl text-red-500 hover:bg-red-500 hover:text-white transition-all shadow-sm"
-              >
-                <Heart className="w-5 h-5 fill-current" />
-              </button>
-              <div className="aspect-square rounded-3xl bg-slate-50 overflow-hidden mb-6 relative">
-                <img
-                  src={item.imageUrl || 'https://af1.groomyorlife.com/wp-content/uploads/2026/01/Background.png'}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                  alt={item.name}
-                />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <p className="text-[#FF7348] text-[10px] font-black uppercase tracking-widest italic">Product</p>
-                  <h4 className="text-xl font-black italic uppercase tracking-tighter text-slate-900 leading-none mt-1 line-clamp-1">{item.name}</h4>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl font-black italic tracking-tighter text-slate-900">${item.price.toFixed(2)}</span>
-                  <button
-                    onClick={() => router.push(`/products/${item.productId}`)} // Ideally we'd have slug, but for now fallback to ID
-                    className="w-12 h-12 bg-black text-white rounded-2xl flex items-center justify-center hover:bg-orange-600 transition-all rotate-[-5deg] hover:rotate-0"
-                  >
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {wishlistProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onOpenQuickView={() => router.push(`/products/${product.slug || product.id}`)}
+            />
           ))}
         </div>
       ) : (
@@ -897,7 +926,7 @@ export const AccountPage: React.FC = () => {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'dashboard': return <DashboardView />;
+      case 'dashboard': return <DashboardView onViewAllOrders={() => setActiveTab('orders')} />;
       case 'orders': return <OrdersView />;
       case 'profile': return <ProfileView />;
       case 'addresses': return <AddressesView />;

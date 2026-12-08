@@ -10,7 +10,7 @@ import type { NavMenu, NavItem } from '@/lib/api/types';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function getItemChildren(item: any): NavItem[] {
+export function getItemChildren(item: NavItem): NavItem[] {
   if (Array.isArray(item.children) && item.children.length > 0) return item.children;
   if (Array.isArray(item.subItems) && item.subItems.length > 0) return item.subItems;
   return [];
@@ -89,7 +89,7 @@ const FALLBACK_MENU: NavMenu = {
 let _menuCache: NavMenu | null = null;
 let _menuPromise: Promise<NavMenu> | null = null;
 
-async function fetchHeaderMenu(): Promise<NavMenu> {
+export async function fetchHeaderMenu(): Promise<NavMenu> {
   // Return cached data immediately if available
   if (_menuCache) return _menuCache;
 
@@ -322,7 +322,6 @@ const ChildDropdownItem: React.FC<ChildDropdownItemProps> = ({ child, onClose })
 interface MegaMenuProps {
   isOpen: boolean;
   onClose: () => void;
-  hierarchy?: any[];
 }
 
 export const MegaMenu: React.FC<MegaMenuProps> = ({ isOpen, onClose }) => {
