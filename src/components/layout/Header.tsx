@@ -16,7 +16,7 @@ import {
 import { MegaMenu, prefetchHeaderMenu } from './MegaMenu';
 import { CartSidebar } from './CartSidebar';
 import { MobileMenuSidebar } from './MobileMenuSidebar';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWishlist } from '@/contexts/WishlistContext';
@@ -33,6 +33,18 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const { isCartOpen, setIsCartOpen, items: cartItems } = useCart();
+  const [flyingCartImage, setFlyingCartImage] = useState<{
+    id: number;
+    imageUrl: string;
+    startX: number;
+    startY: number;
+    endX: number;
+    endY: number;
+    openCart: () => void;
+  } | null>(null);
+  const [isCartBouncing, setIsCartBouncing] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+  const cartAnimationTimeoutRef = useRef<number | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
@@ -40,6 +52,47 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
   const router = useRouter();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const { items: wishlistItems } = useWishlist();
+
+  useEffect(() => {
+    const handleCartItemAdded = (event: Event) => {
+      const { imageUrl, sourceRect, openCart } = (event as CustomEvent<{
+        imageUrl?: string;
+        sourceRect?: { left: number; top: number; width: number; height: number };
+        openCart?: () => void;
+      }>).detail;
+      const cartTarget = document.getElementById('af1-header-cart-trigger');
+      const targetRect = cartTarget?.getBoundingClientRect();
+
+      setIsCartBouncing(true);
+      if (cartAnimationTimeoutRef.current !== null) {
+        window.clearTimeout(cartAnimationTimeoutRef.current);
+      }
+      cartAnimationTimeoutRef.current = window.setTimeout(() => setIsCartBouncing(false), 500);
+
+      if (!imageUrl || !sourceRect || !targetRect || prefersReducedMotion) {
+        openCart?.();
+        return;
+      }
+
+      setFlyingCartImage({
+        id: Date.now(),
+        imageUrl,
+        startX: sourceRect.left + sourceRect.width / 2,
+        startY: sourceRect.top + sourceRect.height / 2,
+        endX: targetRect.left + targetRect.width / 2,
+        endY: targetRect.top + targetRect.height / 2,
+        openCart: openCart || (() => setIsCartOpen(true)),
+      });
+    };
+
+    window.addEventListener('af1:cart-item-added', handleCartItemAdded);
+    return () => {
+      window.removeEventListener('af1:cart-item-added', handleCartItemAdded);
+      if (cartAnimationTimeoutRef.current !== null) {
+        window.clearTimeout(cartAnimationTimeoutRef.current);
+      }
+    };
+  }, [prefersReducedMotion, setIsCartOpen]);
 
   // Pre-fetch nav menu data immediately so it's ready when user opens the menu
   useEffect(() => { prefetchHeaderMenu(); }, []);
@@ -49,24 +102,6 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<{ products: PublicProduct[], blogs: BlogPost[] }>({ products: [], blogs: [] });
-  const [hierarchy, setHierarchy] = useState<any[]>([]);
-
-  // --- Collection Hierarchy Intelligence ---
-  useEffect(() => {
-    const fetchHierarchy = async () => {
-      try {
-        const { getCollectionHierarchyApi } = await import('@/lib/api/publicCollections');
-        const res = await getCollectionHierarchyApi();
-        if (res.ok && res.hierarchy) {
-          setHierarchy(res.hierarchy);
-        }
-      } catch (err) {
-        console.error("Failed to fetch navigation intel:", err);
-      }
-    };
-    fetchHierarchy();
-  }, []);
-
   useEffect(() => {
     if (searchQuery.trim().length < 2) {
       setSearchResults({ products: [], blogs: [] });
@@ -147,7 +182,7 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
 
   return (
     <>
-      <header className="w-full relative bg-white z-100">
+      <header className="fixed inset-x-0 top-0 z-[100] w-full bg-white">
         {/* Announcement Bar */}
         <div className="bg-black text-white text-[10px] md:text-xs py-2 px-3 sm:px-4 flex items-center justify-between gap-2 font-medium">
           <div className="min-w-0 flex-1">
@@ -277,7 +312,7 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
                           <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-100">
                             <div className="flex items-center gap-3">
                               <div className="w-2 h-4 bg-orange-600" />
-                              <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 italic">Identified Gear ({searchResults.products.length})</h3>
+                              <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 italic">Searched Result ({searchResults.products.length})</h3>
                             </div>
                             <Link href={`/shop?search=${searchQuery}`} onClick={() => setIsSearchActive(false)} className="group flex items-center gap-2 text-[10px] font-black text-orange-600 uppercase tracking-widest italic hover:text-black transition-colors">
                               Full Armory View <ChevronDown className="w-3 h-3 -rotate-90 group-hover:translate-x-1 transition-transform" />
@@ -301,14 +336,18 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">{product.collections?.[0]?.name || 'Tactical'}</p>
                                   </div>
                                   <h4 className="text-[13px] font-black italic uppercase text-slate-900 truncate group-hover:text-orange-600 transition-colors font-sora mb-1.5">{product.name}</h4>
-                                  <div className="flex items-center gap-3">
-                                    <p className="text-sm font-black text-slate-900">
-                                      ${product.salePrice || product.basePrice}
-                                    </p>
-                                    {product.regularPrice && product.salePrice && (
-                                      <span className="text-[10px] line-through text-slate-300 font-bold">${product.regularPrice}</span>
-                                    )}
-                                  </div>
+                                  {product.orderType === 'request' ? (
+                                    <p className="text-[10px] font-black uppercase italic tracking-widest text-orange-600">Custom Quote Required</p>
+                                  ) : (
+                                    <div className="flex items-center gap-3">
+                                      <p className="text-sm font-black text-slate-900">
+                                        ${product.salePrice || product.basePrice}
+                                      </p>
+                                      {product.regularPrice && product.salePrice && (
+                                        <span className="text-[10px] line-through text-slate-300 font-bold">${product.regularPrice}</span>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all">
                                   <div className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center shadow-lg shadow-orange-600/30">
@@ -325,7 +364,7 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
                           <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-200/50">
                             <div className="flex items-center gap-3">
                               <div className="w-2 h-4 bg-black" />
-                              <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 italic">Tactical Intel</h3>
+                              <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 italic">Posts Results</h3>
                             </div>
                           </div>
 
@@ -381,8 +420,14 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
               className="relative flex flex-col items-center group"
             >
               <div className="relative">
-                <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7 text-slate-900 group-hover:scale-110 transition-transform" />
-                <span suppressHydrationWarning className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] min-w-5 h-5 px-1 rounded-full flex items-center justify-center font-black border-2 border-white shadow-sm animate-bounce">
+                <motion.span
+                  animate={isCartBouncing && !prefersReducedMotion ? { scale: [1, 1.28, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                  className="inline-flex"
+                >
+                  <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7 text-slate-900 group-hover:scale-110 transition-transform" />
+                </motion.span>
+                <span suppressHydrationWarning className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] min-w-5 h-5 px-1 rounded-full flex items-center justify-center font-black border-2 border-white shadow-sm">
                   {cartItems.length}
                 </span>
               </div>
@@ -495,22 +540,45 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
             <MegaMenu 
               isOpen={isMegaMenuOpen} 
               onClose={() => setIsMegaMenuOpen(false)} 
-              hierarchy={hierarchy}
             />
           )}
         </AnimatePresence>
       </header>
 
+      <AnimatePresence>
+        {flyingCartImage && (
+          <motion.div
+            key={flyingCartImage.id}
+            initial={{ x: 0, y: 0, scale: 1, rotate: -8, opacity: 0 }}
+            animate={{
+              x: [0, (flyingCartImage.endX - flyingCartImage.startX) * 0.45, flyingCartImage.endX - flyingCartImage.startX],
+              y: [0, (flyingCartImage.endY - flyingCartImage.startY) * 0.45 - 72, flyingCartImage.endY - flyingCartImage.startY],
+              scale: [1, 0.82, 0.18],
+              rotate: [-8, 8, 22],
+              opacity: [0, 1, 0],
+            }}
+            transition={{ duration: 0.85, ease: [0.2, 0.75, 0.25, 1], times: [0, 0.55, 1] }}
+            onAnimationComplete={() => {
+              flyingCartImage.openCart();
+              setFlyingCartImage(null);
+            }}
+            style={{ left: flyingCartImage.startX - 28, top: flyingCartImage.startY - 28 }}
+            className="pointer-events-none fixed z-[200] h-14 w-14 overflow-hidden rounded-xl border-2 border-white bg-white shadow-[0_12px_40px_rgba(249,115,22,0.5)]"
+          >
+            <img src={flyingCartImage.imageUrl} alt="" className="h-full w-full object-contain" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Cart Sidebar Overlay */}
       <CartSidebar isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
-      <MobileMenuSidebar 
-        isOpen={isMobileMenuOpen} 
-        onClose={() => setIsMobileMenuOpen(false)} 
-        hierarchy={hierarchy}
+      <MobileMenuSidebar
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
       />
 
       {/* Mobile Search - Only visible on small screens */}
-      <div className="md:hidden px-3 sm:px-4 pb-4 bg-white border-b border-slate-100 space-y-3 relative z-[101]">
+      <div className="fixed inset-x-0 top-[112px] z-[100] space-y-3 border-b border-slate-100 bg-white px-3 pb-4 sm:top-[128px] sm:px-4 md:hidden">
         <div className="flex items-center border border-slate-100 rounded-full px-5 py-3 bg-[#F9F9F9] focus-within:bg-white focus-within:shadow-sm transition-all">
           <Search className="w-4 h-4 text-slate-400 mr-2" />
           <input
@@ -561,7 +629,11 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
                             <img src={product.mainImageUrl} alt="" className="w-10 h-10 object-contain mix-blend-multiply" />
                             <div className="min-w-0">
                               <p className="text-[10px] font-black uppercase truncate">{product.name}</p>
-                              <p className="text-[11px] font-bold text-slate-900">${product.salePrice || product.basePrice}</p>
+                              {product.orderType === 'request' ? (
+                                <p className="text-[9px] font-black uppercase italic tracking-wider text-orange-600">Custom Quote Required</p>
+                              ) : (
+                                <p className="text-[11px] font-bold text-slate-900">${product.salePrice || product.basePrice}</p>
+                              )}
                             </div>
                           </Link>
                         ))}
@@ -596,6 +668,7 @@ export const Header: React.FC<HeaderProps> = ({ onHomeClick }) => {
           )}
         </AnimatePresence>
       </div>
+      <div aria-hidden="true" className="h-[168px] sm:h-[184px] md:h-[128px]" />
     </>
   );
 };

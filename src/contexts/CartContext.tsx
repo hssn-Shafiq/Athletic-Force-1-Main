@@ -21,7 +21,7 @@ type CartContextValue = {
   isLoading: boolean;
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
-  addItem: (payload: AddToCartRequest) => Promise<void>;
+  addItem: (payload: AddToCartRequest, animationOrigin?: HTMLElement | DOMRect) => Promise<void>;
   updateQuantity: (variantSku: string, quantity: number) => Promise<void>;
   removeItem: (variantSku: string) => Promise<void>;
   itemCount: number;
@@ -31,6 +31,25 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 const LOCAL_CART_KEY = 'af1_guest_cart';
+
+function getAnimationOriginRect(origin?: HTMLElement | DOMRect) {
+  if (typeof DOMRect !== 'undefined' && origin instanceof DOMRect) {
+    return { left: origin.left, top: origin.top, width: origin.width, height: origin.height };
+  }
+
+  const element = origin instanceof HTMLElement
+    ? origin
+    : document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+
+  if (element) {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  }
+
+  return null;
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -93,11 +112,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     void loadCart();
   }, [loadCart]);
 
-  const addItem = useCallback(async (payload: AddToCartRequest) => {
+  const addItem = useCallback(async (payload: AddToCartRequest, animationOrigin?: HTMLElement | DOMRect) => {
     try {
+      const sourceRect = getAnimationOriginRect(animationOrigin);
       if (isAuthenticated) {
         const res = await addToCartApi(payload);
-        if (res.ok && res.cart) setItems(res.cart.items);
+        if (!res.ok || !res.cart) throw new Error(res.message || 'Cart update was not confirmed.');
+        setItems(res.cart.items);
       } else {
         const currentItems = getGuestCart();
         const existingIndex = currentItems.findIndex(i => 
@@ -114,8 +135,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         saveGuestCart(currentItems);
       }
-      setIsCartOpen(true);
-      toast.success('Added to cart!');
+
+      window.dispatchEvent(new CustomEvent('af1:cart-item-added', {
+        detail: {
+          imageUrl: payload.imageUrl,
+          sourceRect,
+          openCart: () => setIsCartOpen(true),
+        },
+      }));
+      toast.success('Added to cart!', { position: 'bottom-left' });
     } catch (error) {
       console.error('Failed to add item', error);
       toast.error('Failed to add item to cart');

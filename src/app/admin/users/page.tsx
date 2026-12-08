@@ -45,39 +45,39 @@ const ALL_ROLES = [
     color: 'bg-red-500', 
     icon: ShieldAlert, 
     desc: 'Full Spectrum Dominance',
-    access: ['All Command Centers', 'Staff Management', 'Security Vault', 'Global Settings']
+    access: ['All Admin Areas', 'Staff Management', 'Global Settings', 'Email & Navigation Settings']
   },
   { 
     id: 'manager', 
     label: 'Manager', 
     color: 'bg-orange-500', 
     icon: ShieldCheck, 
-    desc: 'Operations Intelligence',
-    access: ['Products & Collections', 'Inventory Control', 'Journal Access']
+    desc: 'Operational Admin Access',
+    access: ['Insights', 'Products & Collections', 'Inventory & 3D Models', 'Orders & Invoices', 'Content & SEO', 'Discounts & Popups']
   },
   { 
     id: 'sales_admin', 
     label: 'Sales Admin', 
     color: 'bg-blue-500', 
     icon: Users, 
-    desc: 'Revenue Command',
-    access: ['Orders Terminal', 'Customer Profiles', 'Direct Order Requests']
+    desc: 'Sales Operations Access',
+    access: ['Insights', 'Orders & Invoices', 'Contacts', 'Inventory', 'Customers', 'Vendor Stores & Commissions']
   },
   { 
     id: 'editor', 
     label: 'Editor', 
     color: 'bg-green-500', 
     icon: Fingerprint, 
-    desc: 'Content Command',
-    access: ['Journal Management', 'Media Library', 'Blog Categories']
+    desc: 'Content Administration',
+    access: ['Journal & Page Content', 'Media Library', 'Blog Categories']
   },
   { 
     id: 'seo_specialist', 
     label: 'SEO Specialist', 
     color: 'bg-purple-500', 
     icon: ShieldCheck, 
-    desc: 'Visibility Command',
-    access: ['SEO Control Room', 'Meta Tags Strategy', 'Search Optimization']
+    desc: 'SEO & Content Optimization',
+    access: ['SEO Metadata', 'Products & Collections', 'Journal & Page Content', 'Media Library']
   },
   { 
     id: 'viewer', 
@@ -85,7 +85,7 @@ const ALL_ROLES = [
     color: 'bg-slate-500', 
     icon: Users, 
     desc: 'Observational Status',
-    access: ['Read-only Insights', 'Passive Analytics']
+    access: ['Read-only Insights Only']
   },
 ];
 

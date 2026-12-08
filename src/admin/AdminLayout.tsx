@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api/client';
+import { getAdminRoutePermission, hasAdminPermission, isAdminRole } from './adminPermissions';
 
 interface SidebarItemProps {
   icon: any;
@@ -234,7 +235,11 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   const isSeoSpecialist = userRoles.includes('seo_specialist');
   const isViewer = userRoles.includes('viewer');
 
-  const isAdmin = userRoles.some(r => r !== 'customer');
+  const isAdmin = userRoles.some(isAdminRole);
+  const requiredRoutePermission = getAdminRoutePermission(pathname);
+  const canAccessCurrentRoute = requiredRoutePermission !== null
+    && hasAdminPermission(userRoles, requiredRoutePermission);
+  const canSeeNotifications = hasAdminPermission(userRoles, 'orders:read');
 
   const getHighestRole = () => {
     if (isSuperAdmin) return 'Super Admin';
@@ -258,14 +263,14 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   const [notifications, setNotifications] = useState<{
     count: number;
     details?: {
-      orders: number;
-      lowStock: number;
-      outOfStock: number;
-      reviews: number;
-      failedPayments: number;
-      quotes: number;
-      delays: number;
-      contacts: number;
+      orders?: number;
+      lowStock?: number;
+      outOfStock?: number;
+      reviews?: number;
+      failedPayments?: number;
+      quotes?: number;
+      delays?: number;
+      contacts?: number;
     };
     recentOrders: any[];
     recentContactSubmissions: any[];
@@ -284,6 +289,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const fetchNotifications = async (manual = false) => {
+    if (!canSeeNotifications) return;
     if (manual) setIsRefreshing(true);
     try {
       const { data } = await apiClient.get('/api/orders/admin/notifications');
@@ -308,7 +314,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     fetchNotifications();
     const interval = setInterval(() => fetchNotifications(), 30000);
     return () => clearInterval(interval);
-  }, [isAdmin]);
+  }, [canSeeNotifications]);
 
   React.useEffect(() => {
     if (isLoading) return;
@@ -334,7 +340,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   }
 
-  if (!isAuthenticated || !isAdmin) {
+  if (!isAuthenticated || !isAdmin || !canAccessCurrentRoute) {
     return (
       <div className="min-h-screen bg-[#FDFDFD] flex items-center justify-center px-6">
         <div className="rounded-[40px] border border-red-200 bg-red-50 p-12 text-center max-w-lg shadow-2xl shadow-red-100">
@@ -355,18 +361,22 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   // --- Permission Matrix ---
-  const canSeeInsights = isSuperAdmin || isManager || isSalesAdmin || isViewer;
-  const canSeeProducts = isSuperAdmin || isManager || isSeoSpecialist;
-  const canSeeOrders = isSuperAdmin || isSalesAdmin || isManager;
-  const canSeeJournal = isSuperAdmin || isEditor || isManager || isSeoSpecialist;
-  const canSeeInventory = isSuperAdmin || isSalesAdmin || isManager;
-  const canSeeCustomers = isSuperAdmin || isSalesAdmin;
-  const canSeeEmails = isSuperAdmin;
-  const canSeeSettings = isSuperAdmin;
-  const canSeeSeo = isSuperAdmin || isSeoSpecialist;
-  const canSeePages = isSuperAdmin || isSeoSpecialist || isEditor || isManager;
-  const canSeeStaff = isSuperAdmin;
-  const canSeeMarketing = isSuperAdmin || isManager || isAdmin;
+  const can = (permission: Parameters<typeof hasAdminPermission>[1]) => hasAdminPermission(userRoles, permission);
+  const canSeeInsights = can('insights:read');
+  const canSeeProducts = can('products:read');
+  const canSeeModels3d = can('models3d:read');
+  const canSeeOrders = can('orders:read');
+  const canSeeInvoices = can('invoices:read');
+  const canSeeJournal = can('content:read');
+  const canSeeInventory = can('inventory:read');
+  const canSeeCustomers = can('customers:read');
+  const canSeeVendorStores = can('vendorStores:read');
+  const canSeeEmails = can('settings:read');
+  const canSeeSettings = can('settings:read');
+  const canSeeSeo = can('seo:read');
+  const canSeePages = can('content:read');
+  const canSeeStaff = can('staff:read');
+  const canSeeMarketing = can('marketing:read');
 
   return (
     <div className="min-h-screen bg-[#FDFDFD] flex">
@@ -426,7 +436,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             />
           )}
 
-          {(isSuperAdmin || isManager) && (
+          {canSeeModels3d && (
             <SidebarItem
               icon={Boxes}
               label="3D Models"
@@ -450,7 +460,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             />
           )}
 
-          {canSeeOrders && <SidebarItem icon={Receipt} label="Invoices" href="/admin/invoices" isCollapsed={isSidebarCollapsed} />}
+          {canSeeInvoices && <SidebarItem icon={Receipt} label="Invoices" href="/admin/invoices" isCollapsed={isSidebarCollapsed} />}
 
           {canSeeOrders && (
             <SidebarItem icon={Mail} label="Contact Entries" href="/admin/contact-submissions" isCollapsed={isSidebarCollapsed} />
@@ -479,15 +489,15 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                 { label: "About Page", href: "/admin/pages/about" },
                 { label: "Privacy Policy", href: "/admin/pages/legal/privacy" },
                 { label: "Terms & Conditions", href: "/admin/pages/legal/terms" },
-                { label: "SEO Meta", href: "/admin/seo" }
+                ...(canSeeSeo ? [{ label: "SEO Meta", href: "/admin/seo" }] : [])
               ]}
             />
           )}
 
           {canSeeInventory && <SidebarItem icon={Warehouse} label="Inventory" href="/admin/inventory" isCollapsed={isSidebarCollapsed} />}
           {canSeeCustomers && <SidebarItem icon={Users} label="Customers" href="/admin/customers" isCollapsed={isSidebarCollapsed} />}
-          {canSeeCustomers && <SidebarItem icon={Store} label="Vendor Stores" href="/admin/vendor-stores" isCollapsed={isSidebarCollapsed} />}
-          {canSeeCustomers && <SidebarItem icon={Percent} label="Commissions & Profit" href="/admin/vendor-stores/commissions" isCollapsed={isSidebarCollapsed} />}
+          {canSeeVendorStores && <SidebarItem icon={Store} label="Vendor Stores" href="/admin/vendor-stores" isCollapsed={isSidebarCollapsed} />}
+          {canSeeVendorStores && <SidebarItem icon={Percent} label="Commissions & Profit" href="/admin/vendor-stores/commissions" isCollapsed={isSidebarCollapsed} />}
           {canSeeEmails && <SidebarItem icon={Mail} label="Emails" href="/admin/emails" isCollapsed={isSidebarCollapsed} />}
 
           <div className={`pt-4 mt-4 border-t border-slate-50 space-y-1 ${isSidebarCollapsed ? "text-center" : ""}`}>
@@ -498,7 +508,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             {canSeeSettings && <SidebarItem icon={Truck} label="Shipping & Tax" href="/admin/settings/shipping-tax" isCollapsed={isSidebarCollapsed} />}
             {canSeeSettings && <SidebarItem icon={Navigation} label="Nav Menu" href="/admin/nav-menu" isCollapsed={isSidebarCollapsed} />}
             {canSeeStaff && <SidebarItem icon={Users} label="Staff Management" href="/admin/users" isCollapsed={isSidebarCollapsed} />}
-            <SidebarItem icon={Settings} label="Settings" href="/admin/settings" isCollapsed={isSidebarCollapsed} />
+            {canSeeSettings && <SidebarItem icon={Settings} label="Settings" href="/admin/settings" isCollapsed={isSidebarCollapsed} />}
           </div>
         </nav>
 
@@ -553,7 +563,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="relative">
+            {canSeeNotifications && <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="relative p-2 hover:bg-slate-50 rounded-xl transition-colors inline-block pt-3"
@@ -595,7 +605,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                       {/* Alerts Summary */}
                       {notifications.details && (
                         <div className="p-4 bg-orange-50/30 border-b border-slate-50 space-y-2">
-                          {notifications.details.outOfStock > 0 && !dismissedKeys.has('outOfStock') && (
+                          {(notifications.details.outOfStock ?? 0) > 0 && !dismissedKeys.has('outOfStock') && (
                             <div className="group relative">
                               <Link href="/admin/inventory" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-red-100 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -612,7 +622,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.lowStock > 0 && !dismissedKeys.has('lowStock') && (
+                          {(notifications.details.lowStock ?? 0) > 0 && !dismissedKeys.has('lowStock') && (
                             <div className="group relative">
                               <Link href="/admin/inventory" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-orange-100 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -629,7 +639,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.delays > 0 && !dismissedKeys.has('delays') && (
+                          {(notifications.details.delays ?? 0) > 0 && !dismissedKeys.has('delays') && (
                             <div className="group relative">
                               <Link href="/admin/orders" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-orange-200 bg-orange-50/50 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -646,7 +656,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.failedPayments > 0 && !dismissedKeys.has('failedPayments') && (
+                          {(notifications.details.failedPayments ?? 0) > 0 && !dismissedKeys.has('failedPayments') && (
                             <div className="group relative">
                               <Link href="/admin/orders" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-red-200 bg-red-50/30 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -663,7 +673,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.quotes > 0 && !dismissedKeys.has('quotes') && (
+                          {(notifications.details.quotes ?? 0) > 0 && !dismissedKeys.has('quotes') && (
                             <div className="group relative">
                               <Link href="/admin/orders/requests" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-indigo-100 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -680,7 +690,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.contacts > 0 && !dismissedKeys.has('contacts') && (
+                          {(notifications.details.contacts ?? 0) > 0 && !dismissedKeys.has('contacts') && (
                             <div className="group relative">
                               <Link href="/admin/contact-submissions" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-orange-100 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -694,7 +704,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               </button>
                             </div>
                           )}
-                          {notifications.details.reviews > 0 && !dismissedKeys.has('reviews') && (
+                          {(notifications.details.reviews ?? 0) > 0 && !dismissedKeys.has('reviews') && (
                             <div className="group relative">
                               <Link href="/admin/products" onClick={() => setIsDropdownOpen(false)} className="flex items-center justify-between p-2 bg-white rounded-xl border border-blue-100 shadow-sm hover:scale-[1.02] transition-transform pr-10">
                                 <div className="flex items-center gap-3">
@@ -744,7 +754,11 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                               <p className="text-sm font-black text-slate-900 truncate uppercase italic tracking-tighter">
                                 {order.userId?.name || order.shippingAddress.firstName + ' ' + order.shippingAddress.lastName}
                               </p>
-                              <p className="text-xs font-bold text-slate-500 mt-1">${order.total.toFixed(2)}</p>
+                              <p className={`mt-1 text-xs font-bold ${order.type === 'request' ? 'text-orange-600' : 'text-slate-500'}`}>
+                                {order.type === 'request'
+                                  ? order.source === '3d-customizer' ? '3D QUOTE PENDING' : 'QUOTE PENDING'
+                                  : `$${Number(order.total ?? 0).toFixed(2)}`}
+                              </p>
                             </Link>
                             <button
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); dismissItem(order.id); }}
@@ -764,7 +778,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
+            </div>}
 
             <div className="hidden sm:flex items-center gap-3 bg-slate-50 px-3 lg:px-4 py-2 rounded-2xl border border-slate-100">
               <ShieldAlert className="w-4 h-4 text-orange-600" />

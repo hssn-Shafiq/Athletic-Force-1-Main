@@ -5,12 +5,15 @@ import React, { useCallback } from 'react';
 import Image from 'next/image';
 import { ExternalLink, ChevronLeft, ChevronRight } from 'lucide-react';
 import useEmblaCarousel from 'embla-carousel-react';
+import { SocialVideoPlayer } from '@/components/SocialVideoPlayer';
+import { getSocialVideoSource } from '@/lib/socialVideo';
 
 type SocialCard = {
   id?: string;
   title: string;
   duration: string;
   image?: string;
+  videoUrl?: string;
 };
 
 const FALLBACK_CARDS: SocialCard[] = [
@@ -120,12 +123,21 @@ export const SocialFeedSection: React.FC<SocialFeedProps> = ({ initialData }) =>
 
       <div className="overflow-hidden" ref={emblaRef}>
         <div className="flex gap-4">
-          {cards.map((card, idx) => (
+          {cards.map((card, idx) => {
+            const videoSource = getSocialVideoSource(card.videoUrl);
+            return (
             <article
               key={idx}
               className="relative flex-[0_0_150px] sm:flex-[0_0_180px] lg:flex-[0_0_220px] aspect-[9/16] rounded-[24px] overflow-hidden bg-[#EDEEF0] border border-[#E1E4E8] shadow-sm group"
             >
-              {card.image ? (
+              {videoSource ? (
+                <SocialVideoPlayer
+                  videoUrl={card.videoUrl || ''}
+                  title={card.title}
+                  poster={card.image}
+                  className="absolute inset-0 h-full w-full"
+                />
+              ) : card.image ? (
                 <Image
                   src={card.image}
                   alt={card.title}
@@ -144,7 +156,8 @@ export const SocialFeedSection: React.FC<SocialFeedProps> = ({ initialData }) =>
                 <p className="mt-1.5 text-xs sm:text-sm font-black leading-tight uppercase italic">{card.title} ⚡</p>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

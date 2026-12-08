@@ -36,6 +36,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenQuickVi
     e.stopPropagation();
     toggleItem({
       productId: product.id,
+      slug: product.slug,
       name: product.title,
       imageUrl: product.image,
       price: product.price

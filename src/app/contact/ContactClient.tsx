@@ -21,7 +21,7 @@ const contactCards = [
   {
     icon: MapPin,
     title: "Head Office",
-    value: "501 Champions Ave, Austin, TX",
+    value: "4807 Greenleaf Ct, Ste D Modesto, US 95356",
     note: "Visits by appointment only",
   },
   {
@@ -284,7 +284,7 @@ export default function ContactPage() {
                 <div>
                   <p className="text-sm text-black/60 uppercase tracking-wider">Visit Us</p>
                   <p className="mt-2 text-2xl font-black text-heading tracking-tight">Athletic Force 1 HQ</p>
-                  <p className="mt-2 text-sm text-black/65">501 Champions Ave, Austin, TX</p>
+                  <p className="mt-2 text-sm text-black/65">4807 Greenleaf Ct, Ste D Modesto, CA 95356 United States</p>
                   <p className="mt-1 text-sm text-black/65">Mon - Fri | 9:00 AM - 6:00 PM</p>
                 </div>
               </div>

@@ -667,6 +667,7 @@ export type SyncCartRequest = {
 export type ApiWishlistItem = {
   productId: string;
   slug?: string;
+  orderType?: 'direct' | 'request';
   name: string;
   imageUrl?: string;
   price: number;

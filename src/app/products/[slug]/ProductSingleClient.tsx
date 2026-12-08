@@ -571,7 +571,6 @@ const ProductSingleClient: React.FC<ProductSingleClientProps> = ({ initialProduc
             : null;
   });
   const [showWishlistBurst, setShowWishlistBurst] = useState(false);
-  const [flyingBox, setFlyingBox] = useState<{ id: number; startX: number; startY: number; endX: number; endY: number } | null>(null);
 
   // Upsell Selection Modal State
   const [isUpsellModalOpen, setIsUpsellModalOpen] = useState(false);
@@ -820,24 +819,6 @@ const ProductSingleClient: React.FC<ProductSingleClientProps> = ({ initialProduc
     if (!product) return;
     setIsAddingToCart(true);
 
-    const buttonRect = event.currentTarget.getBoundingClientRect();
-    const target = document.getElementById('af1-header-cart-trigger');
-    const targetRect = target?.getBoundingClientRect();
-
-    if (targetRect) {
-      setFlyingBox({
-        id: Date.now(),
-        startX: buttonRect.left + buttonRect.width / 2,
-        startY: buttonRect.top + buttonRect.height / 2,
-        endX: targetRect.left + targetRect.width / 2,
-        endY: targetRect.top + targetRect.height / 2,
-      });
-
-      window.setTimeout(() => {
-        setFlyingBox(null);
-      }, 3000);
-    }
-
     await addItem({
       productId: product.id,
       variantSku: displaySku,
@@ -848,33 +829,13 @@ const ProductSingleClient: React.FC<ProductSingleClientProps> = ({ initialProduc
       quantity,
       color: selectedColor?.name,
       size: selectedSize || undefined,
-    });
+    }, event.currentTarget);
 
     setIsAddingToCart(false);
-
-    window.dispatchEvent(new CustomEvent('af1:add-to-cart', { detail: { qty: quantity } }));
   };
 
   const handleUpsellAddToCart = async (item: any, buttonRect: DOMRect) => {
-    const target = document.getElementById('af1-header-cart-trigger');
-    const targetRect = target?.getBoundingClientRect();
-
-    if (targetRect) {
-      setFlyingBox({
-        id: Date.now(),
-        startX: buttonRect.left + buttonRect.width / 2,
-        startY: buttonRect.top + buttonRect.height / 2,
-        endX: targetRect.left + targetRect.width / 2,
-        endY: targetRect.top + targetRect.height / 2,
-      });
-
-      window.setTimeout(() => {
-        setFlyingBox(null);
-      }, 3000);
-    }
-
-    await addItem(item);
-    window.dispatchEvent(new CustomEvent('af1:add-to-cart', { detail: { qty: 1 } }));
+    await addItem(item, buttonRect);
   };
 
   const handleUpsellBundleAction = (upsell: DetailedProduct['upsellProducts'][0]) => {
@@ -1715,23 +1676,6 @@ const ProductSingleClient: React.FC<ProductSingleClientProps> = ({ initialProduc
           animation: rainbow 5s ease infinite;
         }
       `}</style>
-
-      <AnimatePresence>
-        {flyingBox && (
-          <motion.div
-            key={flyingBox.id}
-            initial={{ left: flyingBox.startX, top: flyingBox.startY, scale: 1, opacity: 1, rotate: 0 }}
-            animate={{ left: flyingBox.endX, top: flyingBox.endY, scale: 0.25, opacity: 0.2, rotate: 24 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.35, ease: [0.2, 0.7, 0.2, 1] }}
-            className="pointer-events-none fixed z-200 -translate-x-1/2 -translate-y-1/2"
-          >
-            <div className="rounded-lg border border-slate-200 bg-white p-2 shadow-2xl">
-              <ShoppingBag className="h-5 w-5 text-black" />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Tactical Sticky Action Bar (Universal) */}
       <AnimatePresence>
